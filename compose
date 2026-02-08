@@ -1,0 +1,46 @@
+version: '3.8'
+services:
+  ai-agent:
+    image: your-ai-agent-image:latest
+    container_name: ai-agent-sandbox
+    restart: unless-stopped
+    user: "1000:1000"                 # Non-root inside container
+    read_only: true                   # Root FS immutable
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=512m
+      - /run:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+      - apparmor=docker-default
+      - label=disable                 # Disable SELinux (Debian uses AppArmor)
+    cap_drop:
+      - ALL
+    cap_add:                          # Minimal required caps
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    devices: []                     # Zero host devices
+    networks:
+      - ai-isolated-net
+    volumes:
+      - ./agent-/home/agent:rw
+      - ./agent-logs:/var/log/agent:rw
+    environment:
+      - HOME=/home/agent
+      - DISABLE_TELEMETRY=1
+      - NVIDIA_VISIBLE_DEVICES=void  # Block GPU access unless explicitly needed
+    ulimits:
+      nproc: 1024
+      nofile:
+        soft: 4096
+        hard: 8192
+    shm_size: 64m                   # Limit shared memory
+    pids_limit: 100                 # Prevent fork bombs
+    cpu_quota: 80000                # Limit to 80% of 1 CPU core
+    mem_limit: 2g                   # Hard memory limit
+
+networks:
+  ai-isolated-net:
+    external: true
+    name: ai-isolated-net
